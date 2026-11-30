@@ -7,17 +7,25 @@ import {
   FiCheck,
   FiChevronDown,
   FiClock,
+  FiEdit2,
   FiHome,
   FiPlus,
   FiSearch,
   FiUsers,
 } from "react-icons/fi";
 import { FaGavel } from "react-icons/fa";
-import { useSetTenderActivation, useSetTenderStatus, useTenders } from "@/api/tender/tenderApi";
+import {
+  useCreateTender,
+  useSetTenderActivation,
+  useSetTenderStatus,
+  useTenders,
+  useUpdateTender,
+} from "@/api/tender/tenderApi";
 import { useTenants } from "@/api/tenant/tenantApi";
 import AdminShell from "@/components/AdminShell";
 import Loader from "@/components/Loader";
 import PageCard from "@/components/PageCard";
+import TenderFormDrawer from "@/components/TenderFormDrawer";
 import Pagination from "@/components/Pagination";
 import { useToast } from "@/components/ToastProvider";
 import { getBreadcrumbs } from "@/const/navigation";
@@ -87,6 +95,10 @@ export default function TendersPage() {
   const { call: fetchTenants } = useTenants();
   const { call: saveActivation, loading: activationSaving } = useSetTenderActivation();
   const { call: saveStatus, loading: statusSaving } = useSetTenderStatus();
+  const { call: editTender, loading: updating } = useUpdateTender();
+  const { call: addTender, loading: creating } = useCreateTender();
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingTender, setEditingTender] = useState(null);
 
   // Tenant choices for the dropdown: active tenants only.
   useEffect(() => {
@@ -157,6 +169,40 @@ export default function TendersPage() {
     }
   };
 
+  const handleAddTender = () => {
+    setEditingTender(null);
+    setFormOpen(true);
+  };
+
+  const handleEditTender = (tender) => {
+    setEditingTender(tender);
+    setFormOpen(true);
+  };
+
+  const handleSaveTender = async (values) => {
+    try {
+      if (editingTender) {
+        const updated = await editTender(editingTender.id, values);
+        if (updated?.id) setTenders((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+        else setReloadKey((key) => key + 1);
+        toast.success(`${updated?.reference_no ?? editingTender.reference_no} was updated.`, {
+          title: "Tender updated",
+        });
+      } else {
+        // The tenant is the one picked on this page.
+        const created = await addTender({ ...values, tenantId: selectedTenantId });
+        setQuery("");
+        setPage(1);
+        setReloadKey((key) => key + 1);
+        toast.success(`${created?.reference_no ?? "The tender"} was added.`, { title: "Tender added" });
+      }
+      return true;
+    } catch (err) {
+      toast.error(err.message, { title: editingTender ? "Couldn't update tender" : "Couldn't add tender" });
+      return false;
+    }
+  };
+
   const handleQueryChange = (event) => {
     setQuery(event.target.value);
     setPage(1);
@@ -169,7 +215,15 @@ export default function TendersPage() {
 
   return (
     <AdminShell title="All Tenders" breadcrumbs={getBreadcrumbs("tenders", "all-tenders")}>
-      <Loader show={loading || activationSaving || statusSaving} />
+      <Loader show={loading || activationSaving || statusSaving || updating || creating} />
+      <TenderFormDrawer
+        show={formOpen}
+        tender={editingTender}
+        tenantLabel={selectedTenant?.label}
+        saving={updating || creating}
+        onHide={() => setFormOpen(false)}
+        onSave={handleSaveTender}
+      />
       <PageCard
         scrollResetKey={page}
         footer={
@@ -243,7 +297,12 @@ export default function TendersPage() {
           </div>
         }
         actions={
-          <button type="button" className="mf-page-card-btn mf-page-card-btn--add">
+          <button
+            type="button"
+            className="mf-page-card-btn mf-page-card-btn--add"
+            disabled={!selectedTenantId}
+            onClick={handleAddTender}
+          >
             <FiPlus size={16} />
             Add Tender
           </button>
@@ -259,6 +318,7 @@ export default function TendersPage() {
                 <th>Deadline</th>
                 <th>Status</th>
                 <th>Active</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -346,6 +406,17 @@ export default function TendersPage() {
                         </span>
                       </span>
                     </label>
+                  </td>
+                  <td className="mf-row-actions">
+                    <button
+                      type="button"
+                      className="mf-row-action"
+                      onClick={() => handleEditTender(tender)}
+                      aria-label={`Edit ${tender.reference_no}`}
+                      title="Edit tender"
+                    >
+                      <FiEdit2 size={15} />
+                    </button>
                   </td>
                 </tr>
                 );

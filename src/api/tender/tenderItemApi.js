@@ -36,6 +36,21 @@ export const createTenderItem = (tenderId, { itemTypeCode, name, description, qu
 export const useCreateTenderItem = () => useApi(createTenderItem);
 
 /**
+ * PUT /tenders/{tenderId}/items/{itemId} — any of { itemTypeCode, name, description, quantity, unit }.
+ * Only works while the tender is a draft. Returns the updated item (item_no doesn't change).
+ */
+export const updateTenderItem = (tenderId, itemId, { itemTypeCode, name, description, quantity, unit } = {}) =>
+  api.put(`/tenders/${tenderId}/items/${itemId}`, {
+    item_type_code: itemTypeCode,
+    name,
+    description,
+    quantity,
+    unit,
+  });
+
+export const useUpdateTenderItem = () => useApi(updateTenderItem);
+
+/**
  * PATCH /tenders/{tenderId}/items/{itemId}/activation?is_active=... Only works while the tender
  * is a draft. Returns the updated item.
  */
