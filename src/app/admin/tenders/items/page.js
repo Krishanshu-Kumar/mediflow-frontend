@@ -2,9 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Dropdown, OverlayTrigger, Popover } from "react-bootstrap";
-import { FiCheck, FiChevronDown, FiHome, FiLock, FiPackage, FiPlus, FiSlash } from "react-icons/fi";
+import { FiCheck, FiChevronDown, FiEdit2, FiHome, FiLock, FiPackage, FiPlus, FiSearch, FiSlash } from "react-icons/fi";
 import { FaGavel } from "react-icons/fa";
-import { useCreateTenderItem, useSetTenderItemActivation, useTenderItems } from "@/api/tender/tenderItemApi";
+import {
+  useCreateTenderItem,
+  useSetTenderItemActivation,
+  useTenderItems,
+  useUpdateTenderItem,
+} from "@/api/tender/tenderItemApi";
 import { useTenders } from "@/api/tender/tenderApi";
 import { useTenants } from "@/api/tenant/tenantApi";
 import AdminShell from "@/components/AdminShell";
@@ -67,13 +72,16 @@ export default function TenderItemsPage() {
   const [page, setPage] = useState(1);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [query, setQuery] = useState("");
   const toast = useToast();
   const { call: fetchTenants } = useTenants();
   const { call: fetchTenders } = useTenders();
   const { call: fetchItems, loading } = useTenderItems();
   const { call: addItem, loading: creating } = useCreateTenderItem();
   const { call: saveActivation, loading: activationSaving } = useSetTenderItemActivation();
+  const { call: editItem, loading: updating } = useUpdateTenderItem();
   const [formOpen, setFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
 
   useEffect(() => {
     fetchTenants({ activeOnly: true })
@@ -117,6 +125,21 @@ export default function TenderItemsPage() {
           }
         : undefined;
 
+  // The API has no search, so filter the items on the current page here.
+  const term = query.trim().toLowerCase();
+  const isSearching = term !== "";
+  const visibleItems = items.filter((item) =>
+    [
+      item.item_no,
+      item.name,
+      item.description,
+      item.item_type?.display_name ?? item.item_type?.value,
+      item.unit,
+      item.quantity,
+      item.is_active ? "active" : "inactive",
+    ].some((value) => String(value ?? "").toLowerCase().includes(term)),
+  );
+
   const handleActivationChange = async (item, isActive) => {
     try {
       const updated = await saveActivation(selectedTenderId, item.id, isActive);
@@ -129,15 +152,31 @@ export default function TenderItemsPage() {
     }
   };
 
+  const handleAddItem = () => {
+    setEditingItem(null);
+    setFormOpen(true);
+  };
+
+  const handleEditItem = (item) => {
+    setEditingItem(item);
+    setFormOpen(true);
+  };
+
   const handleSaveItem = async (values) => {
     try {
-      const created = await addItem(selectedTenderId, values);
-      setPage(1);
-      setReloadKey((key) => key + 1);
-      toast.success(`${created.name} was added.`, { title: "Item added" });
+      if (editingItem) {
+        const updated = await editItem(selectedTenderId, editingItem.id, values);
+        setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+        toast.success(`${updated.name} was updated.`, { title: "Item updated" });
+      } else {
+        const created = await addItem(selectedTenderId, values);
+        setPage(1);
+        setReloadKey((key) => key + 1);
+        toast.success(`${created.name} was added.`, { title: "Item added" });
+      }
       return true;
     } catch (err) {
-      toast.error(err.message, { title: "Couldn't add item" });
+      toast.error(err.message, { title: editingItem ? "Couldn't update item" : "Couldn't add item" });
       return false;
     }
   };
@@ -176,11 +215,12 @@ export default function TenderItemsPage() {
 
   return (
     <AdminShell title="Items" breadcrumbs={getBreadcrumbs("tenders", "tender-items")}>
-      <Loader show={loading || creating || activationSaving} />
+      <Loader show={loading || creating || updating || activationSaving} />
       <TenderItemFormDrawer
         show={formOpen}
+        item={editingItem}
         tenderLabel={selectedTender?.label}
-        saving={creating}
+        saving={creating || updating}
         onHide={() => setFormOpen(false)}
         onSave={handleSaveItem}
       />
@@ -199,6 +239,17 @@ export default function TenderItemsPage() {
         }
         leading={
           <div className="mf-roles-filters">
+            <form className="mf-header-search" role="search" onSubmit={(event) => event.preventDefault()}>
+              <FiSearch size={16} className="mf-header-search-icon" />
+              <input
+                type="search"
+                className="mf-header-search-input"
+                placeholder="Search items..."
+                aria-label="Search items"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </form>
             <Picker
               icon={FiHome}
               caption="Tenant"
@@ -247,7 +298,7 @@ export default function TenderItemsPage() {
                 className="mf-page-card-btn mf-page-card-btn--add"
                 disabled={!canAddItem}
                 style={canAddItem ? undefined : { pointerEvents: "none" }}
-                onClick={() => setFormOpen(true)}
+                onClick={handleAddItem}
               >
                 <FiPlus size={16} />
                 Add Item
@@ -256,7 +307,7 @@ export default function TenderItemsPage() {
           </OverlayTrigger>
         }
       >
-        {items.length > 0 ? (
+        {visibleItems.length > 0 ? (
           <table className="mf-mc-table">
             <thead>
               <tr>
@@ -266,10 +317,11 @@ export default function TenderItemsPage() {
                 <th>Quantity</th>
                 <th>Unit</th>
                 <th>Active</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {visibleItems.map((item) => (
                 <tr key={item.id} className={item.is_active ? undefined : "mf-tender-row--inactive"}>
                   <td className="mf-mc-muted">{item.item_no}</td>
                   <td>
@@ -300,6 +352,18 @@ export default function TenderItemsPage() {
                       </span>
                     </label>
                   </td>
+                  <td className="mf-row-actions">
+                    <button
+                      type="button"
+                      className="mf-row-action"
+                      disabled={!canAddItem}
+                      onClick={() => handleEditItem(item)}
+                      aria-label={`Edit ${item.name}`}
+                      title={canAddItem ? "Edit item" : addDisabledReason?.title}
+                    >
+                      <FiEdit2 size={15} />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -324,8 +388,14 @@ export default function TenderItemsPage() {
             <span className="mf-page-card-empty-icon">
               <FiPackage size={22} />
             </span>
-            <h3>No items yet</h3>
-            <p>{selectedTender ? "This tender has no items." : "Select a tender to see its items."}</p>
+            <h3>{isSearching ? "No items match" : "No items yet"}</h3>
+            <p>
+              {isSearching
+                ? "Try a different search."
+                : selectedTender
+                  ? "This tender has no items."
+                  : "Select a tender to see its items."}
+            </p>
           </div>
         )}
       </PageCard>

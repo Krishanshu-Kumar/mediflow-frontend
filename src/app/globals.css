@@ -3191,6 +3191,13 @@ a {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
 }
 
+.mf-row-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 /* ---------- Master codes table (app/admin/master-codes/page.js) ---------- */
 
 .mf-mc-table {

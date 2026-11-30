@@ -28,13 +28,30 @@ export const getTenders = async ({ tenantId, skip = 0, limit = 10, activeOnly } 
 /** GET /tenders/{id}. */
 export const getTender = (id) => api.get(`/tenders/${id}`);
 
-/** POST /tenders/ with { tenantId, title, description? }. Returns the created tender. */
-export const createTender = ({ tenantId, title, description }) =>
-  api.post("/tenders/", { tenant_id: tenantId, title, description });
+/**
+ * POST /tenders/ with { tenantId, title, description?, preBidMeetingAt?, deadline? } (dates as
+ * ISO strings). Returns the created tender.
+ */
+export const createTender = ({ tenantId, title, description, preBidMeetingAt, deadline }) =>
+  api.post("/tenders/", {
+    tenant_id: tenantId,
+    title,
+    description,
+    pre_bid_meeting_at: preBidMeetingAt,
+    deadline,
+  });
 
-/** PUT /tenders/{id} — any of { title, description }. The tenant cannot be changed. */
-export const updateTender = (id, { title, description } = {}) =>
-  api.put(`/tenders/${id}`, { title, description });
+/**
+ * PUT /tenders/{id} — any of { title, description, preBidMeetingAt, deadline } (dates as ISO
+ * strings, null clears them). The tenant cannot be changed.
+ */
+export const updateTender = (id, { title, description, preBidMeetingAt, deadline } = {}) =>
+  api.put(`/tenders/${id}`, {
+    title,
+    description,
+    pre_bid_meeting_at: preBidMeetingAt,
+    deadline,
+  });
 
 /** DELETE /tenders/{id} — soft delete (204, no body). */
 export const deleteTender = (id) => api.delete(`/tenders/${id}`);
