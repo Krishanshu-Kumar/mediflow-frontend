@@ -13,7 +13,7 @@ import {
   FiSearch,
   FiUsers,
 } from "react-icons/fi";
-import { FaGavel } from "react-icons/fa";
+import { FaFilePdf, FaGavel } from "react-icons/fa";
 import {
   useCreateTender,
   useSetTenderActivation,
@@ -203,6 +203,10 @@ export default function TendersPage() {
     }
   };
 
+  // TODO: open the PDF once the backend exposes a download route or URL (it only returns the file name).
+  const handleViewPdf = (tender) =>
+    toast.info(`${tender.pdf_filename} is attached. Viewing isn't available yet.`, { title: "PDF attached" });
+
   const handleQueryChange = (event) => {
     setQuery(event.target.value);
     setPage(1);
@@ -313,6 +317,7 @@ export default function TendersPage() {
             <thead>
               <tr>
                 <th>#</th>
+                <th>File</th>
                 <th>Tender</th>
                 <th>Pre-bid meeting</th>
                 <th>Deadline</th>
@@ -327,6 +332,21 @@ export default function TendersPage() {
                 return (
                 <tr key={tender.id} className={tender.is_active ? undefined : "mf-tender-row--inactive"}>
                   <td className="mf-mc-muted">{firstNumber + index + 1}</td>
+                  <td>
+                    {tender.pdf_filename ? (
+                      <button
+                        type="button"
+                        className="mf-row-action mf-tender-file"
+                        onClick={() => handleViewPdf(tender)}
+                        aria-label={`View PDF ${tender.pdf_filename}`}
+                        title={tender.pdf_filename}
+                      >
+                        <FaFilePdf size={16} />
+                      </button>
+                    ) : (
+                      <span className="mf-mc-muted">—</span>
+                    )}
+                  </td>
                   <td>
                     <span className="mf-tender-ref">{tender.reference_no}</span>
                     <div className="mf-tender-title">{tender.title}</div>

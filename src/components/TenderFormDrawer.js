@@ -1,9 +1,11 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { Offcanvas } from "react-bootstrap";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import { FiAlignLeft, FiCalendar, FiHash, FiInfo, FiLock, FiType, FiUsers, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiAlignLeft, FiCalendar, FiCheckCircle, FiHash, FiInfo, FiLock, FiType, FiUploadCloud, FiUsers, FiX } from "react-icons/fi";
+import { FaFilePdf } from "react-icons/fa";
 import { Field } from "@/components/TenantFormDrawer";
 
 // Earliest pre-bid meeting allowed when adding: the start of tomorrow (today and the past are locked).
@@ -25,6 +27,10 @@ const tenderSchema = (isEdit) => Yup.object({
         "Pre-bid meeting must be from tomorrow onwards.",
         (value) => !value || new Date(value) >= startOfTomorrow(),
       ),
+  pdfFile: Yup.mixed().test("pdf", function check(file) {
+    const message = pdfError(file);
+    return message ? this.createError({ message }) : true;
+  }),
   deadline: Yup.string().test(
     "after-pre-bid",
     "Deadline must be after the pre-bid meeting.",
@@ -34,6 +40,18 @@ const tenderSchema = (isEdit) => Yup.object({
     },
   ),
 });
+
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
+
+// Returns an error message for a chosen file, or null when it's fine.
+const pdfError = (file) => {
+  if (!file) return null;
+  if (!file.name.toLowerCase().endsWith(".pdf")) return "Only PDF files are allowed.";
+  if (file.size > MAX_PDF_BYTES) return "The PDF must be 5 MB or smaller.";
+  return null;
+};
+
+const formatSize = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 // ISO datetime from the API -> "YYYY-MM-DDTHH:mm" in local time, for a datetime-local input.
 const toLocalInput = (iso) => {
@@ -73,6 +91,8 @@ function LockedField({ id, label, value, icon, title }) {
  */
 export default function TenderFormDrawer({ show, tender, tenantLabel, saving, onHide, onSave }) {
   const isEdit = Boolean(tender);
+  const fileInput = useRef(null);
+  const [dragging, setDragging] = useState(false);
 
   const formik = useFormik({
     enableReinitialize: true,
@@ -81,6 +101,7 @@ export default function TenderFormDrawer({ show, tender, tenantLabel, saving, on
       description: tender?.description ?? "",
       preBidMeetingAt: toLocalInput(tender?.pre_bid_meeting_at),
       deadline: toLocalInput(tender?.deadline),
+      pdfFile: null,
     },
     validationSchema: tenderSchema(isEdit),
     onSubmit: async (values) => {
@@ -93,10 +114,19 @@ export default function TenderFormDrawer({ show, tender, tenantLabel, saving, on
         description: description || (isEdit ? "" : undefined),
         preBidMeetingAt: preBidMeetingAt ?? (isEdit ? null : undefined),
         deadline: deadline ?? (isEdit ? null : undefined),
+        // Optional; on edit, leaving it empty keeps the current PDF.
+        pdfFile: values.pdfFile ?? undefined,
       });
       if (saved) onHide();
     },
   });
+
+  const chosen = formik.values.pdfFile;
+  const choosePdf = (file) => {
+    if (!file) return;
+    formik.setFieldValue("pdfFile", file);
+    formik.setFieldTouched("pdfFile", true, false);
+  };
 
   return (
     <Offcanvas
@@ -121,6 +151,91 @@ export default function TenderFormDrawer({ show, tender, tenantLabel, saving, on
         </div>
 
         <div className="mf-filter-panel-body">
+          <div className="mf-field-group">
+            <input
+              ref={fileInput}
+              id="tender-pdf"
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              onChange={(event) => {
+                choosePdf(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <div className="mf-upload-heading">
+              <span>
+                Tender document <span className="mf-upload-optional">Optional</span>
+              </span>
+              <span className="mf-upload-rule">PDF · up to 5 MB</span>
+            </div>
+            {chosen || tender?.pdf_filename ? (
+              <div className={`mf-upload-file${formik.errors.pdfFile ? " is-invalid" : ""}`}>
+                <span className="mf-upload-file-icon">
+                  <FaFilePdf size={22} />
+                </span>
+                <div className="mf-upload-file-info">
+                  <div className="mf-upload-file-name" title={chosen?.name ?? tender.pdf_filename}>
+                    {chosen?.name ?? tender.pdf_filename}
+                  </div>
+                  <div className="mf-upload-file-meta">
+                    {chosen ? (
+                      <>
+                        {formatSize(chosen.size)} · <span className="mf-upload-new">Ready to upload</span>
+                      </>
+                    ) : (
+                      <>
+                        <FiCheckCircle size={12} /> Attached
+                      </>
+                    )}
+                  </div>
+                </div>
+                <button type="button" className="mf-upload-action" onClick={() => fileInput.current?.click()}>
+                  {chosen || tender?.pdf_filename ? "Replace" : "Choose"}
+                </button>
+                {chosen && (
+                  <button
+                    type="button"
+                    className="mf-upload-remove"
+                    onClick={() => formik.setFieldValue("pdfFile", null)}
+                    aria-label="Remove chosen file"
+                  >
+                    <FiX size={16} />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={`mf-upload-drop${dragging ? " is-dragging" : ""}${formik.errors.pdfFile ? " is-invalid" : ""}`}
+                onClick={() => fileInput.current?.click()}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  choosePdf(event.dataTransfer.files?.[0]);
+                }}
+              >
+                <span className="mf-upload-drop-icon">
+                  <FiUploadCloud size={24} />
+                </span>
+                <span className="mf-upload-drop-title">
+                  Drag &amp; drop a PDF here, or <span className="mf-upload-browse">browse</span>
+                </span>
+                <span className="mf-upload-drop-sub">Tender notice, specifications or terms</span>
+              </button>
+            )}
+            {formik.errors.pdfFile && (
+              <p className="mf-upload-error">
+                <FiAlertCircle size={13} />
+                {formik.errors.pdfFile}
+              </p>
+            )}
+          </div>
           {isEdit && (
             <div className="mf-field-group">
               <LockedField
