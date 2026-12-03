@@ -18,6 +18,7 @@ import {
   useCreateTender,
   useSetTenderActivation,
   useSetTenderStatus,
+  useTenderPdf,
   useTenders,
   useUpdateTender,
 } from "@/api/tender/tenderApi";
@@ -97,6 +98,7 @@ export default function TendersPage() {
   const { call: saveStatus, loading: statusSaving } = useSetTenderStatus();
   const { call: editTender, loading: updating } = useUpdateTender();
   const { call: addTender, loading: creating } = useCreateTender();
+  const { call: fetchPdf, loading: pdfLoading } = useTenderPdf();
   const [formOpen, setFormOpen] = useState(false);
   const [editingTender, setEditingTender] = useState(null);
 
@@ -203,9 +205,24 @@ export default function TendersPage() {
     }
   };
 
-  // TODO: open the PDF once the backend exposes a download route or URL (it only returns the file name).
-  const handleViewPdf = (tender) =>
-    toast.info(`${tender.pdf_filename} is attached. Viewing isn't available yet.`, { title: "PDF attached" });
+  const handleViewPdf = async (tender) => {
+    // Open the tab during the click, before the request, so the popup blocker allows it.
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      toast.error("Allow pop-ups for this site, then try again.", { title: "Couldn't open PDF" });
+      return;
+    }
+    tab.opener = null;
+    try {
+      const url = URL.createObjectURL(await fetchPdf(tender.id));
+      tab.location.href = url;
+      // Give the tab time to load the file before freeing it.
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      tab.close();
+      toast.error(err.message, { title: "Couldn't open PDF" });
+    }
+  };
 
   const handleQueryChange = (event) => {
     setQuery(event.target.value);
@@ -219,7 +236,7 @@ export default function TendersPage() {
 
   return (
     <AdminShell title="All Tenders" breadcrumbs={getBreadcrumbs("tenders", "all-tenders")}>
-      <Loader show={loading || activationSaving || statusSaving || updating || creating} />
+      <Loader show={loading || activationSaving || statusSaving || updating || creating || pdfLoading} />
       <TenderFormDrawer
         show={formOpen}
         tender={editingTender}
@@ -338,8 +355,9 @@ export default function TendersPage() {
                         type="button"
                         className="mf-row-action mf-tender-file"
                         onClick={() => handleViewPdf(tender)}
+                        disabled={pdfLoading || !tender.is_active}
                         aria-label={`View PDF ${tender.pdf_filename}`}
-                        title={tender.pdf_filename}
+                        title={tender.is_active ? tender.pdf_filename : "Activate the tender to view its PDF"}
                       >
                         <FaFilePdf size={16} />
                       </button>
