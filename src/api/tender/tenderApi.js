@@ -28,6 +28,12 @@ export const getTenders = async ({ tenantId, skip = 0, limit = 10, activeOnly } 
 /** GET /tenders/{id}. */
 export const getTender = (id) => api.get(`/tenders/${id}`);
 
+/**
+ * GET /tenders/{id}/pdf — the attached PDF as a Blob. Fetched through the client (not linked to
+ * directly) so the token is sent.
+ */
+export const getTenderPdf = (id) => api.get(`/tenders/${id}/pdf`, { timeout: 60000 });
+
 // The create and update routes take multipart/form-data. Undefined values are left out; null is
 // sent as an empty string, which the backend reads as "clear this field".
 function tenderForm(fields) {
@@ -87,6 +93,7 @@ export const setTenderStatus = (id, statusCode) =>
   api.patch(`/tenders/${id}/status`, undefined, { params: { status_code: statusCode } });
 
 export const useTenders = () => useApi(getTenders);
+export const useTenderPdf = () => useApi(getTenderPdf);
 export const useSetTenderStatus = () => useApi(setTenderStatus);
 export const useSetTenderActivation = () => useApi(setTenderActivation);
 export const useCreateTender = () => useApi(createTender);

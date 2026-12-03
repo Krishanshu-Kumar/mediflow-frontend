@@ -1,5 +1,5 @@
 import { FaGavel } from "react-icons/fa";
-import { FiCalendar, FiFileText, FiKey, FiLayers, FiList, FiPackage, FiSettings, FiShield, FiUserPlus, FiUsers } from "react-icons/fi";
+import { FiBriefcase, FiCalendar,FiFileText, FiKey, FiLayers, FiList, FiPackage, FiSettings, FiShield, FiUserPlus, FiUsers } from "react-icons/fi";
 
 // Each item: { key, label, icon, children?: [{ key, label, icon, color, href? }] }
 export const NAV_SECTIONS = [
@@ -30,6 +30,7 @@ export const NAV_SECTIONS = [
     children: [
       { key: "all-tenders", label: "All Tenders", icon: FiFileText, color: "#9333ea", href: "/admin/tenders" },
       { key: "tender-items", label: "Items", icon: FiPackage, color: "#ea580c", href: "/admin/tenders/items" },
+      { key: "vendor-registration", label: "Vendor Registration", icon: FiBriefcase, color: "#2563eb", href: "/admin/tenders/vendor-registration" },
     ],
   },
 ];
